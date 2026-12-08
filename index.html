@@ -192,7 +192,15 @@ button{font-family:var(--t);cursor:pointer}
    - Per giocare davvero coi telefoni dei clienti incolla qui la config
      del progetto Firebase (Realtime Database), es. quello della tombola.
    ========================================================= */
-const FIREBASE_CONFIG = null;
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCBuKoHPYyfJBIoT0dsAcxG9WWS1UrWNFA",
+  authDomain: "tombola-galleon.firebaseapp.com",
+  databaseURL: "https://corsa-galleon.firebaseio.com",   // database separato dalla tombola
+  projectId: "tombola-galleon",
+  storageBucket: "tombola-galleon.firebasestorage.app",
+  messagingSenderId: "1035800661041",
+  appId: "1:1035800661041:web:fd5408b1a37067ec45d910"
+};
 const ROOT = 'corsa';            // nodo del database
 const REGIA_PIN = '1234';        // PIN per la regia da telefono
 const BAD = ['cazz','merd','stronz','vaffan','puttan','troia','cogli','fica','figa','porcodio','diocane','porcamadonna','frocio','negro','minchia','culo'];
