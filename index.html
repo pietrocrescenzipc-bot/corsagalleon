@@ -161,7 +161,7 @@ button{font-family:var(--t);cursor:pointer}
  <button id="gear" title="Regia">⚙</button>
  <div class="panel hide" id="panel"><h5>Regia</h5>
   <label>Cavalli per manche <input type="number" id="c-corsie" min="4" max="10"></label>
-  <label>Durata manche (s) <input type="number" id="c-durata" min="10" max="30"></label>
+  <label>Durata manche (s) <input type="number" id="c-durata" min="15" max="60"></label>
   <label>Premio <input type="text" id="c-premio"></label>
   <label>Avanzamento automatico <input type="checkbox" id="c-auto"></label>
   <label>Telecronaca a voce <input type="checkbox" id="c-voce"></label>
@@ -314,17 +314,24 @@ const SFX={ctx:null,crowdG:null,
   this.crowdG=A.createGain();this.crowdG.gain.value=.02;src.connect(bp).connect(this.crowdG).connect(A.destination);src.start()}catch(e){}},
  crowd(v){if(this.crowdG)this.crowdG.gain.setTargetAtTime(v,this.ctx.currentTime,.4)},
  tone(f,d,type='square',v=.12,when=0){const A=this.ctx;if(!A)return;const o=A.createOscillator(),g=A.createGain(),lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;o.type=type;o.frequency.value=f;const t=A.currentTime+when;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.setTargetAtTime(0,t+d*.8,.05);o.connect(lp).connect(g).connect(A.destination);o.start(t);o.stop(t+d+.3)},
+ crowdBoost(h){if(this.crowdG){const t=this.ctx.currentTime;this.crowdG.gain.cancelScheduledValues(t);this.crowdG.gain.setValueAtTime(this.crowdG.gain.value,t);this.crowdG.gain.linearRampToValueAtTime(.08+.12*h,t+.3)}},
  hoof(v){const A=this.ctx;if(!A)return;const s=A.createBufferSource();s.buffer=this.noise;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;const g=A.createGain(),t=A.currentTime;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);s.connect(lp).connect(g).connect(A.destination);s.start(t,Math.random());s.stop(t+.1)},
  fanfare(){[[392,.14],[523,.14],[659,.14],[784,.32],[659,.14],[784,.6]].reduce((w,[f,d])=>{this.tone(f,d,'sawtooth',.09,w);this.tone(f*1.005,d,'square',.04,w);return w+d+.03},0)},
  beep(go){this.tone(go?988:659,go?.6:.18,'square',.13)},
  win(){[523,659,784,1047,1319].forEach((f,i)=>this.tone(f,.5,'triangle',.12,i*.09))}};
-let voce=null;function speak(t){try{if(!G.cfg.voce||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';u.rate=1.12;u.pitch=1.05;voce=voce||speechSynthesis.getVoices().find(v=>v.lang.startsWith('it'));if(voce)u.voice=voce;speechSynthesis.speak(u)}catch(e){}}
+let voce=null;const pickVoice=()=>{const vs=(window.speechSynthesis?.getVoices()||[]).filter(v=>/^it/i.test(v.lang));const pref=[/natural/i,/online/i,/google/i,/diego|giuseppe|benigno|cosimo/i,/elsa|isabella|lucia/i];for(const r of pref){const v=vs.find(x=>r.test(x.name));if(v)return v}return vs[0]||null};
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{voce=pickVoice()};
+function speak(t,hype=1){try{if(!G.cfg.voce||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';voce=voce||pickVoice();if(voce)u.voice=voce;u.rate=1.05+.22*hype;u.pitch=.95+.25*hype;u.volume=1;speechSynthesis.speak(u);SFX.crowdBoost&&SFX.crowdBoost(hype)}catch(e){}}
+const pickR=a=>a[Math.random()*a.length|0];
+const FR={via:['E sono partiti!','Si aprono i cancelli, via!','Partenza lanciata!'],cap:[n=>`Al comando ${n}!`,n=>`${n} passa in testa!`,n=>`Attenzione, attacca ${n}!`,n=>`${n} prende la testa della corsa!`],
+ meta:[n=>`Metà gara, comanda ${n}!`,n=>`Siamo a metà percorso, davanti c'è ${n}!`],retta:[n=>`Ultima curva, è ${n} che guida il gruppo!`,n=>`Retta d'arrivo! ${n} davanti a tutti!`],
+ fin:[n=>`Ultimi metri! ${n}, ${n}, ce la fa?`,n=>`Mancano pochi secondi! Spingete! ${n} in testa!`],win:[n=>`Vince ${n}! Che corsa!`,n=>`Taglia per primo il traguardo ${n}!`,n=>`È ${n} il vincitore della manche!`]};
 
 /* =========================================================
    MAXISCHERMO: scena, torneo, regia
    ========================================================= */
 const W=1920,H=1080,START=420,FIN=7600,TRACKM=1000;
-const G={fase:'lobby',players:{},cfg:{corsie:8,durata:20,premio:'Una pizza e una birra in omaggio',auto:true,voce:true},torneo:null,turno:0,tab:[],mi:0,q:1,finale:false,qual:[],cur:null,until:0,podio:null,bots:{},lastCmd:0,ptsRaw:{}};
+const G={fase:'lobby',players:{},cfg:{ver:2,corsie:8,durata:35,premio:'Una pizza e una birra in omaggio',auto:true,voce:true},torneo:null,turno:0,tab:[],mi:0,q:1,finale:false,qual:[],cur:null,until:0,podio:null,bots:{},lastCmd:0,ptsRaw:{}};
 let horses=[],camX=0,dust=[],confetti=[],flashes=[],stripesOff=0,lastLeader=null,lastSpeak=0;
 
 function laneG(i,n){const f=n<=1?1:i/(n-1);return{y:575+f*370,s:.68+.4*f}}
@@ -385,6 +392,11 @@ function drawGateFront(c,h,g){if(G.fase==='lobby')return;const gx=START-camX-10;
  else{c.save();c.translate(80,-150);c.rotate(-1.1);for(let k=0;k<6;k++){c.fillStyle=k%2?'#b3122e':'#f3efe4';c.fillRect(0,k*20,8,20)}c.restore()}c.restore()}
 
 function drawRaceLayer(c,t,dt){
+ const nL=horses.length&&G.fase!=='lobby'?horses[0].n:0;
+ if(nL>1){for(let i=0;i<=nL;i++){const g0=laneG(i-.5,nL),y=g0.y+14*g0.s;if(i>0&&i<nL||true){c.fillStyle=i%2?'rgba(255,255,255,.035)':'rgba(0,0,0,.035)';const g1=laneG(i+.5,nL);if(i<nL)c.fillRect(0,y,W,g1.y-g0.y)}
+   c.strokeStyle='rgba(255,255,255,.55)';c.lineWidth=2+2*g0.s;c.setLineDash([34*g0.s,22*g0.s]);c.lineDashOffset=camX;c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}
+  c.setLineDash([]);for(let i=0;i<nL;i++){const g=laneG(i,nL),x=START-camX-200*g.s;if(x>-80&&x<W){c.fillStyle='rgba(255,255,255,.85)';c.font=`bold ${Math.round(40*g.s)}px Bebas Neue, Impact`;c.textAlign='center';c.textBaseline='middle';c.fillText(i+1,x,g.y-4)}
+   const fx=START+FIN-camX+130;if(fx>-80&&fx<W+80){c.fillStyle='rgba(255,255,255,.6)';c.fillText(i+1,fx,g.y-4)}}}
  const sorted=[...horses].sort((a,b)=>a.lane-b.lane);
  const leader=horses.reduce((a,b)=>!a||b.x>a.x?b:a,null);
  dust=dust.filter(d=>d.l>0);
@@ -404,7 +416,7 @@ function drawRaceLayer(c,t,dt){
 /* --- torneo --- */
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.k);toast.k=setTimeout(()=>e.style.opacity=0,2600)}
-function target(){return Math.round(G.cfg.durata*5.2)}
+function target(){return Math.round(G.cfg.durata*11)}
 function avvia(){const ids=Object.keys(G.players);if(ids.length<2){toast('Servono almeno 2 cavalli in scuderia');return}
  G.torneo='t'+Date.now();G.turno=0;G.podio=null;SFX.init();nuovoTurno(ids);speak('Signore e signori, benvenuti al Gran Premio Galleon!')}
 function nuovoTurno(ids){G.turno++;ids=shuffle(ids);const n=ids.length,L=clamp(G.cfg.corsie|0,4,10);
@@ -421,7 +433,7 @@ function publish(){const lanes={};horses.forEach(h=>lanes[h.uid]=h.lane+1);
  DB.set('stato',{fase:G.fase,torneo:G.torneo||null,turno:G.turno,mi:G.mi,mtot:G.tab.length,finale:G.finale,titolo:G.torneo?titolo():'',id:G.cur?.id||null,ids:G.cur?.ids||[],lanes,tab:G.tab||[],vivi:G.vivi||[],target:target(),durata:G.cfg.durata,risultato:G.ris||null,podio:G.podio||null,premio:G.cfg.premio,q:G.q,ts:Date.now()})}
 function classifica(){return[...horses].sort((a,b)=>(a.fin??1e9)-(b.fin??1e9)||b.acc-a.acc)}
 function fineManche(){const r=classifica();G.ris=r.map((h,i)=>({uid:h.uid,nome:h.nome,pos:i+1,q:i<G.q}));
- const w=r[0];speak(`Vince ${w.nome}!`);SFX.win();$('winflash').animate([{opacity:.9},{opacity:0}],{duration:700});
+ const w=r[0];speak(pickR(FR.win)(w.nome),1.4);SFX.win();$('winflash').animate([{opacity:.9},{opacity:0}],{duration:700});
  setFase('arrivo',2600)}
 function prossimo(){G.qual.push(...G.ris.filter(x=>x.q).map(x=>x.uid));G.mi++;G.ris=null;
  if(G.mi<G.tab.length)return startManche();
@@ -432,7 +444,7 @@ function tornaLobby(){G.torneo=null;G.tab=[];G.cur=null;G.ris=null;G.podio=null;
 function boom(){for(let i=0;i<260;i++)confetti.push({x:W/2+(Math.random()-.5)*400,y:H*.45,vx:(Math.random()-.5)*1400,vy:-400-Math.random()*900,r:Math.random()*TAU,vr:(Math.random()-.5)*12,c:['#e0b04a','#b3122e','#fff','#ffd98a','#1d4ed8','#16a34a'][i%6],l:4+Math.random()*2})}
 function cmd(k){SFX.init();if(k==='avvia')avvia();else if(k==='avanti')avanti();else if(k==='lobby')tornaLobby();
  else if(k==='svuota'){if(G.fase!=='lobby'&&!confirm('Il torneo è in corso. Svuotare comunque?'))return;DB.set('giocatori',null);G.bots={};tornaLobby()}
- else if(k==='bot'){for(let i=0;i<6;i++){const id='bot'+Math.random().toString(36).slice(2,8);G.bots[id]=4.6+Math.random()*1.6;const used=Object.values(G.players).map(x=>x.nome);const free=NAMES.filter(x=>!used.includes(x));DB.set('giocatori/'+id,{nome:free.length?free[Math.random()*free.length|0]:NAMES[i]+' '+(i+2),colore:Math.random()*10|0,bot:true,ts:Date.now()})}}}
+ else if(k==='bot'){for(let i=0;i<6;i++){const id='bot'+Math.random().toString(36).slice(2,8);G.bots[id]=.72+Math.random()*.32;const used=Object.values(G.players).map(x=>x.nome);const free=NAMES.filter(x=>!used.includes(x));DB.set('giocatori/'+id,{nome:free.length?free[Math.random()*free.length|0]:NAMES[i]+' '+(i+2),colore:Math.random()*10|0,bot:true,ts:Date.now()})}}}
 
 /* --- overlay DOM --- */
 let lastOv='';
@@ -464,15 +476,19 @@ let lt=performance.now();
 function loop(now){const dt=Math.min(.05,(now-lt)/1000);lt=now;const t=now/1000;const f=G.fase;
  if(f==='lobby'){for(const h of horses){h.prog+=h.spd*dt*(1+.15*Math.sin(t+h.lane));if(h.prog>1.05){horses.forEach(k=>k.prog=Math.random()*.05);camX=0}}}
  if(f==='presentazione'&&now>G.until)setFase('countdown',4200);
- if(f==='countdown'){const k=Math.ceil((G.until-now)/1000)-1;const txt=k>=1?String(k):'Via!';if($('count').dataset.v!==txt){$('count').dataset.v=txt;$('count').className=k>=1?'':'go';$('count').innerHTML=`<span>${txt}</span>`;SFX.beep(k<1);if(k<1)speak('Partiti!')}
+ if(f==='countdown'){const k=Math.ceil((G.until-now)/1000)-1;const txt=k>=1?String(k):'Via!';if($('count').dataset.v!==txt){$('count').dataset.v=txt;$('count').className=k>=1?'':'go';$('count').innerHTML=`<span>${txt}</span>`;SFX.beep(k<1);if(k<1){speak(pickR(FR.via),1.3);G.said={}}}
   if(now>G.until){G.cur.t0=now;setFase('gara',G.cfg.durata*1000);setTimeout(()=>{$('count').innerHTML='';$('count').dataset.v=''},700)}}
  if(f==='gara'){const T=target(),el=(now-G.cur.t0)/1000;
-  for(const h of horses){let raw=G.ptsRaw[h.uid]||0;if(G.bots[h.uid]!=null){h.bp=(h.bp||0)+G.bots[h.uid]*1.6*dt*(.65+.7*Math.random())*(el<1?el:1);raw=h.bp}
-   h.acc=Math.min(raw,h.acc+48*dt);h.tgt=Math.min(1,h.acc/T);if(h.tgt>=1&&h.fin==null){h.fin=el;if(!G.cur.first){G.cur.first=now;SFX.win()}}}
+  for(const h of horses){let raw=G.ptsRaw[h.uid]||0;if(G.bots[h.uid]!=null){h.bp=(h.bp||0)+G.bots[h.uid]*T/G.cfg.durata*dt*(.65+.7*Math.random())*(el<1?el:1);raw=h.bp}
+   h.acc=Math.min(raw,h.acc+26*dt);h.tgt=Math.min(1,h.acc/T);if(h.tgt>=1&&h.fin==null){h.fin=el;if(!G.cur.first){G.cur.first=now;SFX.win()}}}
   if(now-(G.botPub||0)>250){G.botPub=now;const bp={};horses.forEach(h=>{if(G.bots[h.uid]!=null)bp[h.uid]=Math.round(h.bp||0)});if(Object.keys(bp).length)DB.update('punti/'+G.cur.id,bp)}
   const all=horses.every(h=>h.fin!=null);if(all||now>G.until||(G.cur.first&&now-G.cur.first>3500))fineManche();
   const rem=Math.max(0,(G.until-now)/1000);$('tnum').textContent=Math.ceil(rem);$('tring').style.strokeDashoffset=352*(1-rem/G.cfg.durata);
-  const ld=classifica()[0];if(ld&&ld.uid!==lastLeader&&now-lastSpeak>3500&&el>2){lastLeader=ld.uid;lastSpeak=now;speak(`Al comando ${ld.nome}`);tick(`Al comando c'è ${ld.nome}! Scuotete, scuotete!`)}
+  const ld=classifica()[0];if(ld&&ld.uid!==lastLeader&&now-lastSpeak>3500&&el>2){lastLeader=ld.uid;lastSpeak=now;speak(pickR(FR.cap)(ld.nome),1+el/G.cfg.durata*.5);tick(`Al comando c'è ${ld.nome}! Scuotete, scuotete!`)}
+  const fr=el/G.cfg.durata,lp=ld?ld.prog:0,lnm=ld?.nome||'';G.said=G.said||{};
+  if(!G.said.m&&(lp>.5||fr>.5)){G.said.m=1;lastSpeak=now;speak(pickR(FR.meta)(lnm),1.1)}
+  if(!G.said.r&&lp>.78){G.said.r=1;lastSpeak=now;speak(pickR(FR.retta)(lnm),1.4)}
+  if(!G.said.f&&rem<6&&!G.cur.first){G.said.f=1;lastSpeak=now;speak(pickR(FR.fin)(lnm),1.6)}
   if(now%300<20)renderStand()}
  if(f==='arrivo'&&now>G.until){setFase('risultato',8000);renderStand()}
  if(f==='risultato'&&G.cfg.auto&&now>G.until)prossimo();
@@ -495,15 +511,15 @@ function fit(){const s=Math.min(innerWidth/W,innerHeight/H);$('stage').style.tra
 function initScreen(){$('stage').classList.remove('hide');CTX=$('cv').getContext('2d');BCTX=$('bulbs').getContext('2d');fit();addEventListener('resize',fit);
  const url=location.origin+location.pathname;try{new QRCode($('qr'),{text:url,width:348,height:348,colorDark:'#0e2a1f',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qr').textContent=url}
  buildScene();document.fonts?.ready.then(buildScene);paradeInit();
- DB.on('giocatori',v=>{G.players=v||{};for(const u in G.players)if(G.players[u].bot&&G.bots[u]==null)G.bots[u]=4.6+Math.random()*1.6;renderLobby()});
- DB.on('cfg',v=>{if(v)Object.assign(G.cfg,v);else DB.set('cfg',G.cfg);syncPanel();renderOverlays()});
+ DB.on('giocatori',v=>{G.players=v||{};for(const u in G.players)if(G.players[u].bot&&G.bots[u]==null)G.bots[u]=.72+Math.random()*.32;renderLobby()});
+ DB.on('cfg',v=>{if(v&&v.ver===2)Object.assign(G.cfg,v);else DB.set('cfg',G.cfg);syncPanel();renderOverlays()});
  DB.on('comandi',v=>{if(v&&v.ts>G.lastCmd){if(G.lastCmd)cmd(v.cmd);G.lastCmd=v.ts}});
  const P=$('panel');$('gear').onclick=()=>{P.classList.toggle('hide');SFX.init()};
  P.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>cmd(b.dataset.cmd));$('fs').onclick=()=>document.documentElement.requestFullscreen?.();
  ['corsie','durata','premio','auto','voce'].forEach(k=>{const e=$('c-'+k);e.onchange=()=>{const v=e.type==='checkbox'?e.checked:e.type==='number'?+e.value:e.value;G.cfg[k]=v;DB.set('cfg',G.cfg)}});
  addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();cmd('avanti')}if(e.key==='f'||e.key==='F')document.documentElement.requestFullscreen?.()});
  addEventListener('pointerdown',()=>SFX.init(),{once:true});
- setFase('lobby');if(DEMO&&/demo/.test(location.search+location.hash)){setTimeout(()=>{cmd('bot');cmd('bot');cmd('bot')},600);setTimeout(()=>{G.cfg.auto=true;avvia()},5000)}
+ setFase('lobby');if(DEMO&&/demo/.test((FORCE||'')+location.search+location.hash)){setTimeout(()=>{cmd('bot');cmd('bot');cmd('bot')},600);setTimeout(()=>{G.cfg.auto=true;avvia()},5000)}
  requestAnimationFrame(loop)}
 function syncPanel(){for(const k of['corsie','durata','premio','auto','voce']){const e=$('c-'+k);if(document.activeElement===e)continue;if(e.type==='checkbox')e.checked=!!G.cfg[k];else e.value=G.cfg[k]}}
 
@@ -609,7 +625,7 @@ function initRegia(){$('regia').classList.remove('hide');const rv=$('rv');
  const draw=()=>{if(sessionStorage.gp_pin!==REGIA_PIN){rv.innerHTML=`<div class="brand"><b>Regia</b><i>Gran Premio Galleon</i></div><div class="box"><h3>PIN di regia</h3><input class="inp" id="pin" type="password" inputmode="numeric"><button class="big" id="ok" style="margin-top:12px">Entra</button></div>`;$('ok').onclick=()=>{sessionStorage.gp_pin=$('pin').value;draw()};return}
   rv.innerHTML=`<div class="brand"><b>Regia</b><i>Gran Premio Galleon</i></div><div class="box"><h3 id="rst">—</h3><p id="rnum"></p></div>
   <button class="big" data-c="avanti">Avanti ▶</button><button class="big" data-c="avvia">Avvia torneo</button><button class="big red" data-c="lobby">Nuovo torneo</button>
-  <div class="box"><p>Cavalli per manche</p><input class="inp" id="rc" type="number" min="4" max="10"><p>Durata manche (secondi)</p><input class="inp" id="rd" type="number" min="10" max="30"><p>Premio</p><input class="inp" id="rp"><label style="display:flex;gap:10px;font-size:22px;margin-top:10px"><input type="checkbox" id="ra"> Avanzamento automatico</label></div>
+  <div class="box"><p>Cavalli per manche</p><input class="inp" id="rc" type="number" min="4" max="10"><p>Durata manche (secondi)</p><input class="inp" id="rd" type="number" min="15" max="60"><p>Premio</p><input class="inp" id="rp"><label style="display:flex;gap:10px;font-size:22px;margin-top:10px"><input type="checkbox" id="ra"> Avanzamento automatico</label></div>
   <button class="big red" data-c="svuota" style="font-size:26px">Svuota iscritti</button>`;
   rv.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{if(b.dataset.c==='svuota'&&!confirm('Cancellare tutti gli iscritti?'))return;DB.set('comandi',{cmd:b.dataset.c,ts:Date.now()});vib(30)});
   let cfg={};DB.on('cfg',v=>{cfg=v||{};$('rc').value=cfg.corsie;$('rd').value=cfg.durata;$('rp').value=cfg.premio||'';$('ra').checked=!!cfg.auto});
