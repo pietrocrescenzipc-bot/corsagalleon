@@ -159,7 +159,7 @@ button{font-family:var(--t);cursor:pointer}
  <div id="winflash"></div>
  <div class="marquee"></div><canvas id="bulbs" width="1920" height="1080"></canvas>
  <div id="toast"></div>
- <button id="gear" title="Regia">⚙</button>
+ 
  <div class="panel hide" id="panel"><h5>Regia</h5>
   <label>Cavalli per manche <input type="number" id="c-corsie" min="4" max="10"></label>
   <label>Durata manche (s) <input type="number" id="c-durata" min="15" max="60"></label><div class="dur" id="durp"><button class="b" data-d="20">20"</button><button class="b" data-d="30">30"</button><button class="b" data-d="40">40"</button><button class="b" data-d="50">50"</button><button class="b" data-d="60">60"</button></div>
@@ -170,7 +170,7 @@ button{font-family:var(--t);cursor:pointer}
    <button class="b gold" data-cmd="avvia">Avvia torneo</button><button class="b" data-cmd="avanti">Avanti ▶</button>
    <button class="b" data-cmd="lobby">Nuovo torneo</button><button class="b red" data-cmd="svuota">Svuota iscritti</button>
    <button class="b" data-cmd="bot">+6 cavalli prova</button><button class="b" id="fs">Schermo intero</button>
-  </div><p class="small" style="margin-top:8px">Barra spaziatrice = Avanti · F = schermo intero</p></div>
+  </div><p class="small" style="margin-top:8px">R = apri/chiudi questo pannello · Spazio = Avanti · F = schermo intero</p></div>
 </div>
 
 <!-- ======== TELEFONO GIOCATORE ======== -->
@@ -323,7 +323,7 @@ const SFX={ctx:null,crowdG:null,
  win(){[523,659,784,1047,1319].forEach((f,i)=>this.tone(f,.5,'triangle',.12,i*.09))}};
 let voce=null;const pickVoice=()=>{const vs=(window.speechSynthesis?.getVoices()||[]).filter(v=>/^it/i.test(v.lang));const pref=[/natural/i,/online/i,/google/i,/diego|giuseppe|benigno|cosimo/i,/elsa|isabella|lucia/i];for(const r of pref){const v=vs.find(x=>r.test(x.name));if(v)return v}return vs[0]||null};
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{voce=pickVoice()};
-function speak(t,hype=1){try{if(!G.cfg.voce||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';voce=voce||pickVoice();if(voce)u.voice=voce;u.rate=1.05+.22*hype;u.pitch=.95+.25*hype;u.volume=1;speechSynthesis.speak(u);SFX.crowdBoost&&SFX.crowdBoost(hype)}catch(e){}}
+function speak(t,hype=1){try{if(!G.cfg.voce||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/Galleon/gi,'Gàlion'));u.lang='it-IT';voce=voce||pickVoice();if(voce)u.voice=voce;u.rate=1.05+.22*hype;u.pitch=.95+.25*hype;u.volume=1;speechSynthesis.speak(u);SFX.crowdBoost&&SFX.crowdBoost(hype)}catch(e){}}
 const pickR=a=>a[Math.random()*a.length|0];
 const FR={via:['E sono partiti!','Si aprono i cancelli, via!','Partenza lanciata!'],cap:[n=>`Al comando ${n}!`,n=>`${n} passa in testa!`,n=>`Attenzione, attacca ${n}!`,n=>`${n} prende la testa della corsa!`],
  meta:[n=>`Metà gara, comanda ${n}!`,n=>`Siamo a metà percorso, davanti c'è ${n}!`],retta:[n=>`Ultima curva, è ${n} che guida il gruppo!`,n=>`Retta d'arrivo! ${n} davanti a tutti!`],
@@ -516,11 +516,11 @@ function initScreen(){$('stage').classList.remove('hide');CTX=$('cv').getContext
  DB.on('giocatori',v=>{G.players=v||{};for(const u in G.players)if(G.players[u].bot&&G.bots[u]==null)G.bots[u]=.72+Math.random()*.32;renderLobby()});
  DB.on('cfg',v=>{if(v&&v.ver===2)Object.assign(G.cfg,v);else DB.set('cfg',G.cfg);syncPanel();renderOverlays()});
  DB.on('comandi',v=>{if(v&&v.ts>G.lastCmd){if(G.lastCmd)cmd(v.cmd);G.lastCmd=v.ts}});
- const P=$('panel');$('gear').onclick=()=>{P.classList.toggle('hide');SFX.init()};
+ const P=$('panel');
  P.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>cmd(b.dataset.cmd));$('fs').onclick=()=>document.documentElement.requestFullscreen?.();
  $('durp').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;G.cfg.durata=+b.dataset.d;DB.set('cfg',G.cfg);syncPanel();toast('Durata manche: '+b.dataset.d+' secondi')};
  ['corsie','durata','premio','auto','voce'].forEach(k=>{const e=$('c-'+k);e.onchange=()=>{const v=e.type==='checkbox'?e.checked:e.type==='number'?+e.value:e.value;G.cfg[k]=v;DB.set('cfg',G.cfg)}});
- addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();cmd('avanti')}if(e.key==='f'||e.key==='F')document.documentElement.requestFullscreen?.()});
+ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Space'){e.preventDefault();cmd('avanti')}if(e.key==='r'||e.key==='R'){P.classList.toggle('hide');SFX.init()}if(e.key==='f'||e.key==='F')document.documentElement.requestFullscreen?.()});
  addEventListener('pointerdown',()=>SFX.init(),{once:true});
  setFase('lobby');if(DEMO&&/demo/.test((FORCE||'')+location.search+location.hash)){setTimeout(()=>{cmd('bot');cmd('bot');cmd('bot')},600);setTimeout(()=>{G.cfg.auto=true;avvia()},5000)}
  requestAnimationFrame(loop)}
