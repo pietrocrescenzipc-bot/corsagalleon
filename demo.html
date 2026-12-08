@@ -16,7 +16,7 @@ button{font-family:var(--t);cursor:pointer}
 .hide{display:none!important}
 /* ============ MAXISCHERMO ============ */
 #stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden;background:#000}
-#cv{position:absolute;inset:0;width:1920px;height:1080px}
+#cv,#gl{position:absolute;inset:0;width:1920px;height:1080px}
 .marquee{position:absolute;inset:0;pointer-events:none;border:26px solid transparent;
  background:linear-gradient(#000,#000) padding-box,linear-gradient(135deg,#6b0c1d,var(--lacca) 30%,#6b0c1d 60%,var(--lacca)) border-box;
  -webkit-mask:linear-gradient(#000 0 0) border-box,linear-gradient(#000 0 0) padding-box;-webkit-mask-composite:xor;mask-composite:exclude}
@@ -137,6 +137,7 @@ button{font-family:var(--t);cursor:pointer}
 
 <!-- ======== MAXISCHERMO ======== -->
 <div id="stage" class="hide">
+ <canvas id="gl" width="1920" height="1080" style="display:none"></canvas>
  <canvas id="cv" width="1920" height="1080"></canvas>
  <div id="hud">
   <div class="logo"><b>Gran Premio Galleon</b><i>The Galleon Pub &amp; Pizzeria · Marsciano</i></div>
@@ -341,6 +342,9 @@ const SFX={ctx:null,crowdG:null,
     const pn=O.createStereoPanner();pn.pan.value=Math.random()*1.6-.8;env.connect(pn).connect(O.destination);o.start(st);o.stop(st+.5);vn.start(Math.max(0,st-.04));vn.stop(st+.06)}
    const d=O.createOscillator(),dg=O.createGain();d.frequency.setValueAtTime(110,T);d.frequency.exponentialRampToValueAtTime(45,T+.25);dg.gain.setValueAtTime(.9,T);dg.gain.exponentialRampToValueAtTime(.001,T+.35);d.connect(dg).connect(O.destination);d.start(T);d.stop(T+.4)});
   this.vaiBuf=await O.startRendering()},
+ tifo(on){const A=this.ctx;if(!A||!this.crowdBuf)return;if(!this.bedG){this.bedG=A.createGain();this.bedG.gain.value=0;this.bedG.connect(A.destination);if(this.rev)this.bedG.connect(this.rev);
+   for(const off of[0,2.1]){const s=A.createBufferSource();s.buffer=this.crowdBuf;s.loop=true;s.loopStart=.6;s.loopEnd=3.9;s.playbackRate.value=off?1.04:.97;s.connect(this.bedG);s.start(A.currentTime+off*.5,.6+off)}}
+  this.bedG.gain.setTargetAtTime(on?Math.min(.75,.32+on*.4):0,A.currentTime,on?.4:.8)},
  vai(v=1){const A=this.ctx;if(!A||!this.vaiBuf)return;const s=A.createBufferSource();s.buffer=this.vaiBuf;s.playbackRate.value=.96+Math.random()*.08;const g=A.createGain();g.gain.value=.9*v;s.connect(g);g.connect(A.destination);if(this.rev)g.connect(this.rev);s.start()},
  tromba(){const A=this.ctx;if(!A)return;const t0=A.currentTime,seq=Math.random()<.5?[[0,.12],[.16,.12],[.32,.12],[.5,.6]]:[[0,.7]];
   const out=A.createGain();out.gain.value=.22;out.connect(A.destination);if(this.rev)out.connect(this.rev);
@@ -523,7 +527,8 @@ function loop(now){const dt=Math.min(.05,(now-lt)/1000);lt=now;const t=now/1000;
   const all=horses.every(h=>h.fin!=null);if(all||now>G.until||(G.cur.first&&now-G.cur.first>3500))fineManche();
   const rem=Math.max(0,(G.until-now)/1000);$('tnum').textContent=Math.ceil(rem);$('tring').style.strokeDashoffset=352*(1-rem/G.cfg.durata);
   const ld=classifica()[0];if(ld&&ld.uid!==lastLeader&&now-lastSpeak>3500&&el>2){lastLeader=ld.uid;lastSpeak=now;SFX.cheer(.6,1.3);speak(pickR(FR.cap)(ld.nome),1+el/G.cfg.durata*.5);tick(`Al comando c'è ${ld.nome}! Scuotete, scuotete!`)}
-  if(now>(G.nextFx||0)){const late=rem<8;if(late){SFX.vai(1);SFX.tamburo(3,.62);G.nextFx=now+1900}else{const r=Math.random();if(r<.45)SFX.vai(.8);else if(r<.75)SFX.tromba();else SFX.tamburo(6,.25);G.nextFx=now+3500+Math.random()*3500}}
+  SFX.tifo(.5+.5*(1-rem/G.cfg.durata));
+  if(now>(G.nextFx||0)){const late=rem<8;if(late){SFX.vai(1);SFX.tamburo(3,.62);if(Math.random()<.5)SFX.tromba();G.nextFx=now+1900}else{const r=Math.random();if(r<.4)SFX.vai(.85);else if(r<.7)SFX.tromba();else{SFX.tamburo(6,.25);SFX.vai(.6)}if(Math.random()<.35)SFX.cheer(.7,1.6);G.nextFx=now+1600+Math.random()*1600}}
   const fr=el/G.cfg.durata,lp=ld?ld.prog:0,lnm=ld?.nome||'';G.said=G.said||{};
   if(!G.said.m&&(lp>.5||fr>.5)){G.said.m=1;lastSpeak=now;speak(pickR(FR.meta)(lnm),1.1)}
   if(!G.said.r&&lp>.78){G.said.r=1;lastSpeak=now;speak(pickR(FR.retta)(lnm),1.4);SFX.cheer(1,2.6)}
@@ -532,16 +537,17 @@ function loop(now){const dt=Math.min(.05,(now-lt)/1000);lt=now;const t=now/1000;
  if(f==='arrivo'&&now>G.until){setFase('risultato',8000);renderStand()}
  if(f==='risultato'&&G.cfg.auto&&now>G.until)prossimo();
  // fisica dei cavalli
- for(const h of horses){const goal=f==='lobby'?h.prog:(h.tgt??0);const before=h.x;
+ for(const h of horses){if(G._freeze)continue;const goal=f==='lobby'?h.prog:(h.tgt??0);const before=h.x;
   if(f!=='lobby'){const d=goal-h.prog;h.prog+=d*Math.min(1,dt*3.2);if(f==='arrivo'||f==='risultato'){h.tgt=Math.min(1.12,(h.tgt??h.prog)+dt*(h.fin!=null?.03:.05))}}
-  h.x=START+h.prog*FIN;const v=(h.x-before)/Math.max(dt,.001);h.v=lerp(h.v,v,.15);h.m=clamp(h.v/420,0,1);if(f==='presentazione'||f==='countdown'||f==='podio')h.m=0;
-  h.p+=(h.x-before)/300+(h.m<.05?0:0);}
+  h.x=START+h.prog*FIN;const v=(h.x-before)/Math.max(dt,.001);h.v=lerp(h.v,v,.15);h.m=clamp(h.v/150,0,1);if(f==='presentazione'||f==='countdown'||f==='podio')h.m=0;
+  h.p+=h.m>.04?dt*(1.75+1.05*h.m):0;}
  // camera
  const lead=horses.reduce((a,h)=>Math.max(a,h.x),START);const camT=clamp(lead-W*.58,0,START+FIN+30-W*.6);camX=lerp(camX,camT,Math.min(1,dt*5));
- const c=CTX;drawScene(c,t);drawRaceLayer(c,t,dt);c.drawImage(VIG,0,0);
+ const c=CTX;if(window.R3&&R3.ok){R3.render(dt,t);c.clearRect(0,0,W,H)}else{drawScene(c,t);drawRaceLayer(c,t,dt)}c.drawImage(VIG,0,0);
  confetti=confetti.filter(p=>{p.vy+=900*dt;p.vx*=.99;p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;p.l-=dt;c.save();c.translate(p.x,p.y);c.rotate(p.r);c.fillStyle=p.c;c.fillRect(-7,-4,14,8);c.restore();return p.l>0&&p.y<H+40});
  if(f==='podio'&&Math.random()<.08)boom();
  // audio
+ if(f!=='gara'&&SFX.bedG&&now>(G.bedOff||0)){SFX.tifo(f==='arrivo'?1:0);G.bedOff=now+500}
  if(SFX.ctx){const avg=horses.reduce((a,h)=>a+h.m,0)/Math.max(1,horses.length);SFX.crowd(f==='gara'?.015+.035*avg+(G.cur?.first?.03:0):f==='podio'||f==='arrivo'?.03:0);
   if(f==='gara'&&avg>.1&&now>(G.nextHoof||0)){SFX.hoof(.25+avg*.35);G.nextHoof=now+60+Math.random()*60/avg}}
  drawBulbs(BCTX,t);requestAnimationFrame(loop)}
@@ -691,4 +697,5 @@ function initVoci(){$('regia').classList.remove('hide');const rv=$('rv');
  draw();speechSynthesis.onvoiceschanged=draw}
 DB.ready.then(()=>{if(MODE==='voci')return initVoci();if(MODE==='screen')initScreen();else if(MODE==='regia')initRegia();else initPlayer()});
 </script>
+<script src="gara3d.js"></script>
 </body></html>
