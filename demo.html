@@ -325,7 +325,10 @@ const SFX={ctx:null,crowdG:null,
  win(){[523,659,784,1047,1319].forEach((f,i)=>this.tone(f,.5,'triangle',.12,i*.09))}};
 let voce=null;const pickVoice=()=>{const vs=(window.speechSynthesis?.getVoices()||[]).filter(v=>/^it/i.test(v.lang));const pref=[/natural/i,/online/i,/google/i,/diego|giuseppe|benigno|cosimo/i,/elsa|isabella|lucia/i];for(const r of pref){const v=vs.find(x=>r.test(x.name));if(v)return v}return vs[0]||null};
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{voce=pickVoice()};
-function speak(t,hype=1){try{if(!G.cfg.voce||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(t).replace(/Galleon/gi,'Ghèlion'));u.lang='it-IT';voce=voce||pickVoice();if(voce)u.voice=voce;u.rate=1.05+.22*hype;u.pitch=.95+.25*hype;u.volume=1;speechSynthesis.speak(u);SFX.crowdBoost&&SFX.crowdBoost(hype)}catch(e){}}
+function speak(t,hype=1){try{if(!G.cfg.voce||!window.speechSynthesis)return;speechSynthesis.cancel();voce=voce||pickVoice();
+ const en=(speechSynthesis.getVoices()||[]).filter(v=>/^en/i.test(v.lang));const ve=en.find(v=>/natural|online|google/i.test(v.name)&&/GB|US/i.test(v.lang))||en[0];
+ String(t).split(/(Galleon)/i).filter(x=>x.trim()).forEach(part=>{const isG=/^galleon$/i.test(part)&&ve;const u=new SpeechSynthesisUtterance(isG?'Galleon':part.replace(/Galleon/gi,'Ghèlion'));
+  if(isG){u.voice=ve;u.lang=ve.lang;u.rate=1.05}else{u.lang='it-IT';if(voce)u.voice=voce;u.rate=1.05+.22*hype}u.pitch=.95+.25*hype;speechSynthesis.speak(u)});SFX.crowdBoost&&SFX.crowdBoost(hype)}catch(e){}}
 const pickR=a=>a[Math.random()*a.length|0];
 const FR={via:['E sono partiti!','Si aprono i cancelli, via!','Partenza lanciata!'],cap:[n=>`Al comando ${n}!`,n=>`${n} passa in testa!`,n=>`Attenzione, attacca ${n}!`,n=>`${n} prende la testa della corsa!`],
  meta:[n=>`Metà gara, comanda ${n}!`,n=>`Siamo a metà percorso, davanti c'è ${n}!`],retta:[n=>`Ultima curva, è ${n} che guida il gruppo!`,n=>`Retta d'arrivo! ${n} davanti a tutti!`],
