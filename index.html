@@ -85,8 +85,8 @@ button{font-family:var(--t);cursor:pointer}
 .champ h2{font-family:var(--d);font-size:150px;line-height:.9;background:linear-gradient(#fff6cf,var(--ottone) 60%,#a57a20);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 #5a0814)}
 .champ p{font-size:40px;font-weight:700;color:#fff}
 /* regia */
-#gear{position:absolute;right:46px;bottom:120px;width:54px;height:54px;border-radius:50%;border:2px solid var(--ottone);background:rgba(0,0,0,.5);color:var(--ottone);font-size:30px;opacity:.35}
-#gear:hover{opacity:1}
+#gear{position:absolute;right:46px;bottom:120px;width:54px;height:54px;border-radius:50%;border:2px solid var(--ottone);background:rgba(0,0,0,.5);color:var(--ottone);font-size:30px;opacity:.25}
+#gear:hover,#gear:active{opacity:1}
 .panel{position:absolute;right:46px;bottom:186px;width:440px;background:#0b1f17;border:2px solid var(--ottone);border-radius:16px;padding:18px;font-size:22px;box-shadow:0 20px 60px #000}
 .panel h5{font-family:var(--d);font-size:34px;font-weight:400;color:var(--ottone);margin-bottom:8px}
 .panel label{display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:10px}
@@ -160,6 +160,7 @@ button{font-family:var(--t);cursor:pointer}
  <div class="marquee"></div><canvas id="bulbs" width="1920" height="1080"></canvas>
  <div id="toast"></div>
  
+ <button id="gear" title="Regia">⚙</button>
  <div class="panel hide" id="panel"><h5>Regia</h5>
   <label>Cavalli per manche <input type="number" id="c-corsie" min="4" max="10"></label>
   <label>Durata manche (s) <input type="number" id="c-durata" min="15" max="60"></label><div class="dur" id="durp"><button class="b" data-d="20">20"</button><button class="b" data-d="30">30"</button><button class="b" data-d="40">40"</button><button class="b" data-d="50">50"</button><button class="b" data-d="60">60"</button></div>
@@ -170,7 +171,7 @@ button{font-family:var(--t);cursor:pointer}
    <button class="b gold" data-cmd="avvia">Avvia torneo</button><button class="b" data-cmd="avanti">Avanti ▶</button>
    <button class="b" data-cmd="lobby">Nuovo torneo</button><button class="b red" data-cmd="svuota">Svuota iscritti</button>
    <button class="b" data-cmd="bot">+6 cavalli prova</button><button class="b" id="fs">Schermo intero</button>
-  </div><p class="small" style="margin-top:8px">R = apri/chiudi questo pannello · Spazio = Avanti · F = schermo intero</p></div>
+  </div><p class="small" style="margin-top:8px">⚙ o tasto R = apri/chiudi questo pannello · Spazio = Avanti · F = schermo intero</p></div>
 </div>
 
 <!-- ======== TELEFONO GIOCATORE ======== -->
@@ -524,7 +525,7 @@ function initScreen(){$('stage').classList.remove('hide');CTX=$('cv').getContext
  DB.on('giocatori',v=>{G.players=v||{};for(const u in G.players)if(G.players[u].bot&&G.bots[u]==null)G.bots[u]=.72+Math.random()*.32;renderLobby()});
  DB.on('cfg',v=>{if(v&&v.ver===2)Object.assign(G.cfg,v);else DB.set('cfg',G.cfg);syncPanel();renderOverlays()});
  DB.on('comandi',v=>{if(v&&v.ts>G.lastCmd){if(G.lastCmd)cmd(v.cmd);G.lastCmd=v.ts}});
- const P=$('panel');
+ const P=$('panel');$('gear').onclick=()=>{P.classList.toggle('hide');SFX.init()};
  P.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>cmd(b.dataset.cmd));$('fs').onclick=()=>document.documentElement.requestFullscreen?.();
  $('durp').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;G.cfg.durata=+b.dataset.d;DB.set('cfg',G.cfg);syncPanel();toast('Durata manche: '+b.dataset.d+' secondi')};
  ['corsie','durata','premio','auto','voce'].forEach(k=>{const e=$('c-'+k);e.onchange=()=>{const v=e.type==='checkbox'?e.checked:e.type==='number'?+e.value:e.value;G.cfg[k]=v;DB.set('cfg',G.cfg)}});
