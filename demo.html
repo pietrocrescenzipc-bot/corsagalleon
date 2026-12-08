@@ -306,18 +306,30 @@ const SFX={ctx:null,crowdG:null,
  init(){if(this.ctx)return;try{const A=new(window.AudioContext||window.webkitAudioContext)();this.ctx=A;
   const len=A.sampleRate*2,buf=A.createBuffer(1,len,A.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;this.noise=buf;
   const src=A.createBufferSource();src.buffer=buf;src.loop=true;const bp=A.createBiquadFilter();bp.type='bandpass';bp.frequency.value=420;bp.Q.value=1.4;const lp2=A.createBiquadFilter();lp2.type='lowpass';lp2.frequency.value=900;
-  this.crowdG=A.createGain();this.crowdG.gain.value=0;src.connect(bp).connect(lp2).connect(this.crowdG).connect(A.destination);src.start()}catch(e){}},
+  this.crowdG=A.createGain();this.crowdG.gain.value=0;src.connect(bp).connect(lp2).connect(this.crowdG).connect(A.destination);src.start();this.buildCrowd().catch(()=>{})}catch(e){}},
  crowd(v){if(this.crowdG)this.crowdG.gain.setTargetAtTime(v,this.ctx.currentTime,.4)},
  tone(f,d,type='square',v=.12,when=0){const A=this.ctx;if(!A)return;const o=A.createOscillator(),g=A.createGain(),lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2600;o.type=type;o.frequency.value=f;const t=A.currentTime+when;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.setTargetAtTime(0,t+d*.8,.05);o.connect(lp).connect(g).connect(A.destination);o.start(t);o.stop(t+d+.3)},
- cheer(h=1,dur=2){const A=this.ctx;if(!A)return;const t=A.currentTime,n=7+Math.round(h*5),out=A.createGain();out.gain.value=.5;out.connect(A.destination);
-  for(let i=0;i<n;i++){const s=A.createBufferSource();s.buffer=this.noise;s.loop=true;const f1=A.createBiquadFilter(),f2=A.createBiquadFilter();f1.type=f2.type='bandpass';
-   const v=Math.random();f1.frequency.value=550+v*450;f2.frequency.value=1000+v*900+Math.random()*300;f1.Q.value=6+Math.random()*6;f2.Q.value=8+Math.random()*6;
-   const g=A.createGain(),lfo=A.createOscillator(),lg=A.createGain();lfo.frequency.value=4+Math.random()*4;lg.gain.value=.35;lfo.connect(lg).connect(g.gain);
-   const st=t+Math.random()*.35,pk=(.10+.07*h)*(0.6+Math.random()*.6),d=dur*(.7+Math.random()*.6);
-   g.gain.setValueAtTime(0,st);g.gain.linearRampToValueAtTime(pk,st+.12+Math.random()*.2);g.gain.setValueAtTime(pk,st+d*.6);g.gain.exponentialRampToValueAtTime(.0005,st+d+.8);
-   const m=A.createGain();m.gain.value=1;s.connect(f1).connect(m);s.connect(f2).connect(m);m.connect(g).connect(out);
-   f1.frequency.linearRampToValueAtTime(f1.frequency.value*(1.15+.2*h),st+d*.4);
-   s.start(st,Math.random()*1.5);lfo.start(st);s.stop(st+d+1);lfo.stop(st+d+1)}},
+ async buildCrowd(){const A=this.ctx,sr=A.sampleRate,L=4.2,O=new OfflineAudioContext(2,Math.round(sr*L),sr);
+  const nb=O.createBuffer(1,sr*2,sr),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+  const VOW=[[800,1200,2500],[500,1900,2500],[550,900,2400],[700,1100,2600]];
+  for(let v=0;v<46;v++){const fem=Math.random()<.4,f0=fem?190+Math.random()*130:100+Math.random()*80,st=Math.random()*.7,att=.08+Math.random()*.2,sus=1.4+Math.random()*1.6,rel=.6+Math.random()*.8;
+   const o=O.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(f0,st);o.frequency.linearRampToValueAtTime(f0*(1.3+Math.random()*.35),st+.35);o.frequency.linearRampToValueAtTime(f0*(1.15+Math.random()*.2),st+sus);o.frequency.linearRampToValueAtTime(f0*.9,st+sus+rel);
+   const vib=O.createOscillator(),vg=O.createGain();vib.frequency.value=4.5+Math.random()*2;vg.gain.value=f0*.025;vib.connect(vg).connect(o.frequency);
+   const env=O.createGain(),pan=O.createStereoPanner();pan.pan.value=Math.random()*1.6-.8;const pk=.05+Math.random()*.05;
+   env.gain.setValueAtTime(0,st);env.gain.linearRampToValueAtTime(pk,st+att);env.gain.setValueAtTime(pk*.85,st+sus);env.gain.linearRampToValueAtTime(0,st+sus+rel);
+   const vw=VOW[Math.random()*VOW.length|0];vw.forEach((F,k)=>{const b=O.createBiquadFilter();b.type='bandpass';b.frequency.value=F*(fem?1.12:1);b.Q.value=7+k*3;const g=O.createGain();g.gain.value=[1,.55,.25][k];o.connect(b).connect(g).connect(env)});
+   const br=O.createBufferSource();br.buffer=nb;br.loop=true;const bf=O.createBiquadFilter();bf.type='bandpass';bf.frequency.value=vw[0];bf.Q.value=2;const bg=O.createGain();bg.gain.value=.12;br.connect(bf).connect(bg).connect(env);
+   env.connect(pan).connect(O.destination);o.start(st);vib.start(st);br.start(st,Math.random());const end=st+sus+rel+.1;o.stop(end);vib.stop(end);br.stop(end)}
+  for(let c=0;c<520;c++){const t=.15+Math.pow(Math.random(),1.4)*3.8,s=O.createBufferSource();s.buffer=nb;const f=O.createBiquadFilter();f.type='bandpass';f.frequency.value=1100+Math.random()*1600;f.Q.value=1.2;
+   const g=O.createGain(),pk=.05+Math.random()*.08;g.gain.setValueAtTime(pk,t);g.gain.exponentialRampToValueAtTime(.0005,t+.035+Math.random()*.03);const pn=O.createStereoPanner();pn.pan.value=Math.random()*2-1;
+   s.connect(f).connect(g).connect(pn).connect(O.destination);s.start(t,Math.random()*1.5);s.stop(t+.08)}
+  this.crowdBuf=await O.startRendering();
+  const ir=A.createBuffer(2,sr*2.4,sr);for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3.2)}
+  this.rev=A.createConvolver();this.rev.buffer=ir;this.revG=A.createGain();this.revG.gain.value=.35;this.rev.connect(this.revG).connect(A.destination)},
+ cheer(h=1,dur=2){const A=this.ctx;if(!A||!this.crowdBuf)return;const n=dur>3.5?2:1;
+  for(let k=0;k<n;k++){const s=A.createBufferSource();s.buffer=this.crowdBuf;s.playbackRate.value=.92+Math.random()*.16;const g=A.createGain(),t=A.currentTime+k*1.6,v=Math.min(1,.45+.4*h);
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.15);g.gain.setValueAtTime(v,t+Math.max(1,dur-1));g.gain.linearRampToValueAtTime(0,t+dur+1.2);
+   s.connect(g);g.connect(A.destination);if(this.rev)g.connect(this.rev);s.start(t);s.stop(t+4.3)}},
  crowdBoost(h){if(this.crowdG){const t=this.ctx.currentTime;this.crowdG.gain.cancelScheduledValues(t);this.crowdG.gain.setValueAtTime(this.crowdG.gain.value,t);this.crowdG.gain.linearRampToValueAtTime(.03+.03*h,t+.3)}},
  hoof(v){const A=this.ctx;if(!A)return;const s=A.createBufferSource();s.buffer=this.noise;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;const g=A.createGain(),t=A.currentTime;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);s.connect(lp).connect(g).connect(A.destination);s.start(t,Math.random());s.stop(t+.1)},
  fanfare(){[[392,.14],[523,.14],[659,.14],[784,.32],[659,.14],[784,.6]].reduce((w,[f,d])=>{this.tone(f,d,'sawtooth',.09,w);this.tone(f*1.005,d,'square',.04,w);return w+d+.03},0)},
